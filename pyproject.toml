@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=65.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "python-bpe-tokenizer-lab"
+version = "0.4.0"
+description = "Educational Byte-Pair Encoding (BPE) tokenizer from scratch in Python 3.11"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+authors = [
+    {name = "Piotr Szewczyk", email = "pszewczykpl@gmail.com"},
+]
+
+[project.scripts]
+bpe-lab = "bpe_lab.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["bpe_lab*"]
