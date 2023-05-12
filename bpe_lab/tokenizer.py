@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass
+import re
 
 from bpe_lab.config import TokenizerConfig
 
@@ -29,6 +30,12 @@ def count_pairs(sequences: list[list[int]]) -> Counter[tuple[int, int]]:
     return counts
 
 
+def select_best_pair(counts: Counter[tuple[int, int]]) -> tuple[tuple[int, int], int]:
+    """Select highest-frequency pair with deterministic lexicographical tie-breaking."""
+    best_pair = min(counts.keys(), key=lambda p: (-counts[p], p))
+    return best_pair, counts[best_pair]
+
+
 def apply_merge(seq: list[int], pair: tuple[int, int], new_id: int) -> list[int]:
     """Replace all non-overlapping occurrences of pair in seq with new_id."""
     if len(seq) < 2:
@@ -52,24 +59,32 @@ class BPETokenizer:
 
     def __init__(self, config: TokenizerConfig | None = None) -> None:
         self.config = config or TokenizerConfig()
+        self._compiled_pattern = re.compile(self.config.split_pattern)
         self.merges: dict[tuple[int, int], int] = {}
         self.vocab: dict[int, bytes] = {i: bytes([i]) for i in range(256)}
         self.history: list[MergeStep] = []
 
+    def pretokenize(self, text: str) -> list[str]:
+        """Split text into pre-tokenization chunks so merges respect word boundaries."""
+        if not text:
+            return []
+        return self._compiled_pattern.findall(text)
+
     def train(self, text: str) -> list[MergeStep]:
-        """Train BPE merge rules directly on UTF-8 bytes of text."""
+        """Train BPE merge rules over pre-tokenized UTF-8 byte chunks."""
         self.merges.clear()
         self.vocab = {i: bytes([i]) for i in range(256)}
         self.history.clear()
 
-        sequences = [list(text.encode("utf-8"))]
+        chunks = self.pretokenize(text)
+        sequences = [list(chunk.encode("utf-8")) for chunk in chunks]
         num_merges = self.config.vocab_size - 256
 
         for step in range(1, num_merges + 1):
             counts = count_pairs(sequences)
             if not counts:
                 break
-            best_pair, best_freq = counts.most_common(1)[0]
+            best_pair, best_freq = select_best_pair(counts)
             if best_freq < self.config.min_pair_frequency:
                 break
 
@@ -91,11 +106,21 @@ class BPETokenizer:
             )
         return list(self.history)
 
-    def encode(self, text: str) -> list[int]:
-        tokens = list(text.encode("utf-8"))
-        for pair, new_id in self.merges.items():
-            tokens = apply_merge(tokens, pair, new_id)
+    def _encode_chunk(self, chunk_bytes: bytes) -> list[int]:
+        tokens = list(chunk_bytes)
+        while len(tokens) >= 2:
+            pairs = {(tokens[i], tokens[i + 1]) for i in range(len(tokens) - 1)}
+            best_pair = min(pairs, key=lambda p: self.merges.get(p, float("inf")))
+            if best_pair not in self.merges:
+                break
+            tokens = apply_merge(tokens, best_pair, self.merges[best_pair])
         return tokens
+
+    def encode(self, text: str) -> list[int]:
+        ids: list[int] = []
+        for chunk in self.pretokenize(text):
+            ids.extend(self._encode_chunk(chunk.encode("utf-8")))
+        return ids
 
     def decode(self, ids: list[int]) -> str:
         raw = b"".join(self.vocab[token_id] for token_id in ids)
