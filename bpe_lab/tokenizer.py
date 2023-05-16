@@ -62,7 +62,23 @@ class BPETokenizer:
         self._compiled_pattern = re.compile(self.config.split_pattern)
         self.merges: dict[tuple[int, int], int] = {}
         self.vocab: dict[int, bytes] = {i: bytes([i]) for i in range(256)}
+        self.special_tokens: dict[str, int] = {}
+        self.inverse_special_tokens: dict[int, str] = {}
         self.history: list[MergeStep] = []
+        self._register_special_tokens()
+
+    def _register_special_tokens(self) -> None:
+        self.special_tokens.clear()
+        self.inverse_special_tokens.clear()
+        next_id = 256 + len(self.merges)
+        for token in self.config.special_tokens:
+            self.special_tokens[token] = next_id
+            self.inverse_special_tokens[next_id] = token
+            next_id += 1
+
+    @property
+    def vocab_size(self) -> int:
+        return len(self.vocab) + len(self.special_tokens)
 
     def pretokenize(self, text: str) -> list[str]:
         """Split text into pre-tokenization chunks so merges respect word boundaries."""
@@ -78,9 +94,9 @@ class BPETokenizer:
 
         chunks = self.pretokenize(text)
         sequences = [list(chunk.encode("utf-8")) for chunk in chunks]
-        num_merges = self.config.vocab_size - 256
+        max_merges = max(0, self.config.vocab_size - 256 - len(self.config.special_tokens))
 
-        for step in range(1, num_merges + 1):
+        for step in range(1, max_merges + 1):
             counts = count_pairs(sequences)
             if not counts:
                 break
@@ -104,6 +120,8 @@ class BPETokenizer:
                     tokens_after=sum(len(s) for s in sequences),
                 )
             )
+
+        self._register_special_tokens()
         return list(self.history)
 
     def _encode_chunk(self, chunk_bytes: bytes) -> list[int]:
@@ -116,12 +134,38 @@ class BPETokenizer:
             tokens = apply_merge(tokens, best_pair, self.merges[best_pair])
         return tokens
 
-    def encode(self, text: str) -> list[int]:
+    def _encode_ordinary(self, text: str) -> list[int]:
         ids: list[int] = []
         for chunk in self.pretokenize(text):
             ids.extend(self._encode_chunk(chunk.encode("utf-8")))
         return ids
 
-    def decode(self, ids: list[int]) -> str:
-        raw = b"".join(self.vocab[token_id] for token_id in ids)
-        return raw.decode("utf-8", errors="replace")
+    def encode(self, text: str, *, allow_special: bool = True) -> list[int]:
+        if not text:
+            return []
+        if not allow_special or not self.special_tokens:
+            return self._encode_ordinary(text)
+
+        special_pattern = "(" + "|".join(re.escape(tok) for tok in self.special_tokens) + ")"
+        parts = re.split(special_pattern, text)
+        ids: list[int] = []
+        for part in parts:
+            if not part:
+                continue
+            if part in self.special_tokens:
+                ids.append(self.special_tokens[part])
+            else:
+                ids.extend(self._encode_ordinary(part))
+        return ids
+
+    def decode(self, ids: list[int], *, skip_special: bool = False) -> str:
+        chunks: list[bytes] = []
+        for token_id in ids:
+            if token_id in self.vocab:
+                chunks.append(self.vocab[token_id])
+            elif token_id in self.inverse_special_tokens:
+                if not skip_special:
+                    chunks.append(self.inverse_special_tokens[token_id].encode("utf-8"))
+            else:
+                raise KeyError(f"Unknown token id: {token_id}")
+        return b"".join(chunks).decode("utf-8", errors="strict")
