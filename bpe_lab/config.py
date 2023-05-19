@@ -38,3 +38,28 @@ class TokenizerConfig:
             raise ValueError("special_tokens must not contain duplicates")
         if not self.split_pattern:
             raise ValueError("split_pattern must not be empty")
+
+
+def load_config(path: str | Path) -> TokenizerConfig:
+    """Load and validate a TokenizerConfig from a TOML file."""
+    raw_bytes = Path(path).read_bytes()
+    data = tomllib.loads(raw_bytes.decode("utf-8"))
+    section = data.get("tokenizer", data)
+
+    vocab_size = int(section.get("vocab_size", 384))
+    min_pair_frequency = int(section.get("min_pair_frequency", 2))
+    raw_special = section.get("special_tokens", ["<|bos|>", "<|eos|>", "<|pad|>"])
+    if not isinstance(raw_special, list) or not all(isinstance(t, str) for t in raw_special):
+        raise ValueError("special_tokens must be a list of strings")
+
+    split_pattern = str(section.get("split_pattern", DEFAULT_SPLIT_PATTERN))
+    metadata_raw = data.get("metadata", {})
+    metadata = {str(k): str(v) for k, v in metadata_raw.items()} if isinstance(metadata_raw, dict) else {}
+
+    return TokenizerConfig(
+        vocab_size=vocab_size,
+        min_pair_frequency=min_pair_frequency,
+        special_tokens=tuple(raw_special),
+        split_pattern=split_pattern,
+        extra_metadata=metadata,
+    )
