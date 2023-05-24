@@ -4,9 +4,15 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass
+import json
+from pathlib import Path
 import re
+from typing import Self
 
 from bpe_lab.config import TokenizerConfig
+
+
+SCHEMA_VERSION = 1
 
 
 @dataclass(slots=True, frozen=True)
@@ -169,3 +175,49 @@ class BPETokenizer:
             else:
                 raise KeyError(f"Unknown token id: {token_id}")
         return b"".join(chunks).decode("utf-8", errors="strict")
+
+    def save(self, path: str | Path) -> None:
+        """Persist tokenizer configuration, merges, and special tokens as JSON."""
+        payload = {
+            "schema_version": SCHEMA_VERSION,
+            "config": {
+                "vocab_size": self.config.vocab_size,
+                "min_pair_frequency": self.config.min_pair_frequency,
+                "special_tokens": list(self.config.special_tokens),
+                "split_pattern": self.config.split_pattern,
+            },
+            "merges": [[a, b, new_id] for (a, b), new_id in self.merges.items()],
+            "special_tokens": self.special_tokens,
+        }
+        Path(path).write_text(
+            json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+
+    @classmethod
+    def load(cls, path: str | Path) -> Self:
+        """Restore a trained BPETokenizer from a versioned JSON file."""
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+        version = payload.get("schema_version")
+        if version != SCHEMA_VERSION:
+            raise ValueError(f"Unsupported schema_version: {version}")
+
+        cfg_data = payload["config"]
+        config = TokenizerConfig(
+            vocab_size=int(cfg_data["vocab_size"]),
+            min_pair_frequency=int(cfg_data["min_pair_frequency"]),
+            special_tokens=tuple(cfg_data["special_tokens"]),
+            split_pattern=str(cfg_data["split_pattern"]),
+        )
+        tokenizer = cls(config=config)
+        tokenizer.merges.clear()
+        tokenizer.vocab = {i: bytes([i]) for i in range(256)}
+        for a, b, new_id in payload["merges"]:
+            pair = (int(a), int(b))
+            tid = int(new_id)
+            tokenizer.merges[pair] = tid
+            tokenizer.vocab[tid] = tokenizer.vocab[pair[0]] + tokenizer.vocab[pair[1]]
+
+        tokenizer.special_tokens = {str(k): int(v) for k, v in payload["special_tokens"].items()}
+        tokenizer.inverse_special_tokens = {v: k for k, v in tokenizer.special_tokens.items()}
+        return tokenizer
