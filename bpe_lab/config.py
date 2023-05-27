@@ -7,7 +7,14 @@ from pathlib import Path
 import tomllib
 
 
-DEFAULT_SPLIT_PATTERN = r"""'(?:[sdmt]|ll|ve|re)| ?[a-zA-ZąćęłńóśźżĄĆĘŁŃÓŚŹŻ]+| ?[0-9]+| ?[^\s\w]+|\s+(?!\S)|\s+"""
+DEFAULT_SPLIT_PATTERN = (
+    r"'(?:[sdmt]|ll|ve|re)"
+    r"| ?[A-Za-zÀ-ɏḀ-ỿ]+"
+    r"| ?[0-9]+"
+    r"| ?[^sA-Za-z0-9À-ɏḀ-ỿ]+"
+    r"|s+(?!S)"
+    r"|s+"
+)
 
 
 @dataclass(slots=True)
