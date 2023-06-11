@@ -37,3 +37,14 @@ def evaluate_corpus(name: str, text: str, tokenizer: BPETokenizer) -> CorpusMetr
         bytes_per_token=bytes_per_token,
         round_trip_ok=(decoded == text),
     )
+
+
+def run_benchmarks(
+    corpora: dict[str, str],
+    config: TokenizerConfig | None = None,
+) -> list[CorpusMetrics]:
+    """Train a shared tokenizer on all corpora combined and evaluate each corpus."""
+    combined = "\n".join(corpora.values())
+    tokenizer = BPETokenizer(config=config)
+    tokenizer.train(combined)
+    return [evaluate_corpus(name, text, tokenizer) for name, text in corpora.items()]
