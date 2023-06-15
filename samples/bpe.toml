@@ -1,0 +1,8 @@
+[metadata]
+description = "Default educational BPE lab configuration"
+author = "Piotr Szewczyk"
+
+[tokenizer]
+vocab_size = 360
+min_pair_frequency = 2
+special_tokens = ["<|bos|>", "<|eos|>", "<|pad|>"]
