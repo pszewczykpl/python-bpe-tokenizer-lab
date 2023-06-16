@@ -58,3 +58,26 @@ def apply_merge(seq: list[int], pair: tuple[int, int], new_id: int) -> list[int]
             merged.append(seq[i])
             i += 1
     return merged
+
+
+class BPETokenizer:
+    """Educational byte-level BPE tokenizer with full UTF-8 coverage."""
+
+    def __init__(self, config: TokenizerConfig | None = None) -> None:
+        self.config = config or TokenizerConfig()
+        self._compiled_pattern = re.compile(self.config.split_pattern)
+        self.merges: dict[tuple[int, int], int] = {}
+        self.vocab: dict[int, bytes] = {i: bytes([i]) for i in range(256)}
+        self.special_tokens: dict[str, int] = {}
+        self.inverse_special_tokens: dict[int, str] = {}
+        self.history: list[MergeStep] = []
+        self._register_special_tokens()
+
+    def _register_special_tokens(self) -> None:
+        self.special_tokens.clear()
+        self.inverse_special_tokens.clear()
+        next_id = 256 + len(self.merges)
+        for token in self.config.special_tokens:
+            self.special_tokens[token] = next_id
+            self.inverse_special_tokens[next_id] = token
+            next_id += 1
