@@ -40,3 +40,21 @@ def select_best_pair(counts: Counter[tuple[int, int]]) -> tuple[tuple[int, int],
     """Select highest-frequency pair with deterministic lexicographical tie-breaking."""
     best_pair = min(counts.keys(), key=lambda p: (-counts[p], p))
     return best_pair, counts[best_pair]
+
+
+def apply_merge(seq: list[int], pair: tuple[int, int], new_id: int) -> list[int]:
+    """Replace all non-overlapping occurrences of pair in seq with new_id."""
+    if len(seq) < 2:
+        return seq[:]
+    merged: list[int] = []
+    i = 0
+    a, b = pair
+    limit = len(seq)
+    while i < limit:
+        if i + 1 < limit and seq[i] == a and seq[i + 1] == b:
+            merged.append(new_id)
+            i += 2
+        else:
+            merged.append(seq[i])
+            i += 1
+    return merged
