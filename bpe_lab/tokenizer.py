@@ -85,3 +85,47 @@ class BPETokenizer:
     @property
     def vocab_size(self) -> int:
         return len(self.vocab) + len(self.special_tokens)
+
+    def pretokenize(self, text: str) -> list[str]:
+        """Split text into pre-tokenization chunks so merges respect word boundaries."""
+        if not text:
+            return []
+        return self._compiled_pattern.findall(text)
+
+    def train(self, text: str) -> list[MergeStep]:
+        """Train BPE merge rules over pre-tokenized UTF-8 byte chunks."""
+        self.merges.clear()
+        self.vocab = {i: bytes([i]) for i in range(256)}
+        self.history.clear()
+
+        chunks = self.pretokenize(text)
+        sequences = [list(chunk.encode("utf-8")) for chunk in chunks]
+        max_merges = max(0, self.config.vocab_size - 256 - len(self.config.special_tokens))
+
+        for step in range(1, max_merges + 1):
+            counts = count_pairs(sequences)
+            if not counts:
+                break
+            best_pair, best_freq = select_best_pair(counts)
+            if best_freq < self.config.min_pair_frequency:
+                break
+
+            new_id = 256 + len(self.merges)
+            self.merges[best_pair] = new_id
+            merged_bytes = self.vocab[best_pair[0]] + self.vocab[best_pair[1]]
+            self.vocab[new_id] = merged_bytes
+            sequences = [apply_merge(seq, best_pair, new_id) for seq in sequences]
+
+            self.history.append(
+                MergeStep(
+                    step=step,
+                    pair=best_pair,
+                    new_token_id=new_id,
+                    frequency=best_freq,
+                    merged_bytes=merged_bytes,
+                    tokens_after=sum(len(s) for s in sequences),
+                )
+            )
+
+        self._register_special_tokens()
+        return list(self.history)
