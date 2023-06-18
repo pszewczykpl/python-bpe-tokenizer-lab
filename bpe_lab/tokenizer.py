@@ -129,3 +129,13 @@ class BPETokenizer:
 
         self._register_special_tokens()
         return list(self.history)
+
+    def _encode_chunk(self, chunk_bytes: bytes) -> list[int]:
+        tokens = list(chunk_bytes)
+        while len(tokens) >= 2:
+            pairs = {(tokens[i], tokens[i + 1]) for i in range(len(tokens) - 1)}
+            best_pair = min(pairs, key=lambda p: self.merges.get(p, float("inf")))
+            if best_pair not in self.merges:
+                break
+            tokens = apply_merge(tokens, best_pair, self.merges[best_pair])
+        return tokens
