@@ -81,3 +81,7 @@ class BPETokenizer:
             self.special_tokens[token] = next_id
             self.inverse_special_tokens[next_id] = token
             next_id += 1
+
+    @property
+    def vocab_size(self) -> int:
+        return len(self.vocab) + len(self.special_tokens)
