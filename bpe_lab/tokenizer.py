@@ -139,3 +139,27 @@ class BPETokenizer:
                 break
             tokens = apply_merge(tokens, best_pair, self.merges[best_pair])
         return tokens
+
+    def _encode_ordinary(self, text: str) -> list[int]:
+        ids: list[int] = []
+        for chunk in self.pretokenize(text):
+            ids.extend(self._encode_chunk(chunk.encode("utf-8")))
+        return ids
+
+    def encode(self, text: str, *, allow_special: bool = True) -> list[int]:
+        if not text:
+            return []
+        if not allow_special or not self.special_tokens:
+            return self._encode_ordinary(text)
+
+        special_pattern = "(" + "|".join(re.escape(tok) for tok in self.special_tokens) + ")"
+        parts = re.split(special_pattern, text)
+        ids: list[int] = []
+        for part in parts:
+            if not part:
+                continue
+            if part in self.special_tokens:
+                ids.append(self.special_tokens[part])
+            else:
+                ids.extend(self._encode_ordinary(part))
+        return ids
