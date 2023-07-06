@@ -163,3 +163,15 @@ class BPETokenizer:
             else:
                 ids.extend(self._encode_ordinary(part))
         return ids
+
+    def decode(self, ids: list[int], *, skip_special: bool = False) -> str:
+        chunks: list[bytes] = []
+        for token_id in ids:
+            if token_id in self.vocab:
+                chunks.append(self.vocab[token_id])
+            elif token_id in self.inverse_special_tokens:
+                if not skip_special:
+                    chunks.append(self.inverse_special_tokens[token_id].encode("utf-8"))
+            else:
+                raise KeyError(f"Unknown token id: {token_id}")
+        return b"".join(chunks).decode("utf-8", errors="strict")
