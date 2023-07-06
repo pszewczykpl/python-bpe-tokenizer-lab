@@ -48,3 +48,28 @@ def run_benchmarks(
     tokenizer = BPETokenizer(config=config)
     tokenizer.train(combined)
     return [evaluate_corpus(name, text, tokenizer) for name, text in corpora.items()]
+
+
+def load_sample_corpora(samples_dir: str | Path) -> dict[str, str]:
+    """Load polish.txt, english.txt, and code.txt from a samples directory."""
+    root = Path(samples_dir)
+    corpora: dict[str, str] = {}
+    for label, filename in (("polish", "polish.txt"), ("english", "english.txt"), ("code", "code.txt")):
+        path = root / filename
+        if path.exists():
+            corpora[label] = path.read_text(encoding="utf-8")
+    return corpora
+
+
+def format_benchmark_table(metrics: list[CorpusMetrics]) -> str:
+    """Format benchmark results as an aligned plain-text table."""
+    lines = [
+        f"{'Corpus':<12} {'UTF-8 Bytes':>11} {'Tokens':>8} {'Ratio':>8} {'Bytes/Tok':>10} {'RoundTrip':>10}",
+        "-" * 65,
+    ]
+    for m in metrics:
+        rt = "OK" if m.round_trip_ok else "FAIL"
+        lines.append(
+            f"{m.name:<12} {m.utf8_bytes:>11} {m.token_count:>8} {m.compression_ratio:>7.2f}x {m.bytes_per_token:>10.2f} {rt:>10}"
+        )
+    return "\n".join(lines)
