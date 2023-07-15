@@ -44,3 +44,58 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench.add_argument("--config", help="Optional TOML config file")
 
     return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    match args.command:
+        case "train":
+            cfg = load_config(args.config) if args.config else TokenizerConfig()
+            if args.vocab_size is not None:
+                cfg = TokenizerConfig(
+                    vocab_size=args.vocab_size,
+                    min_pair_frequency=cfg.min_pair_frequency,
+                    special_tokens=cfg.special_tokens,
+                    split_pattern=cfg.split_pattern,
+                )
+            text = Path(args.input).read_text(encoding="utf-8")
+            tok = BPETokenizer(config=cfg)
+            steps = tok.train(text)
+            tok.save(args.output)
+            print(f"Trained {len(steps)} merges (vocab={tok.vocab_size}) -> {args.output}")
+            return 0
+
+        case "encode":
+            tok = BPETokenizer.load(args.model)
+            ids = tok.encode(args.text)
+            print(json.dumps(ids))
+            return 0
+
+        case "decode":
+            tok = BPETokenizer.load(args.model)
+            ids = [int(part.strip()) for part in args.ids.split(",") if part.strip()]
+            print(tok.decode(ids))
+            return 0
+
+        case "trace":
+            text = Path(args.input).read_text(encoding="utf-8")
+            tok = BPETokenizer(TokenizerConfig(vocab_size=args.vocab_size))
+            tok.train(text)
+            print(render_merge_trace(tok, text, max_steps=args.steps))
+            return 0
+
+        case "bench":
+            cfg = load_config(args.config) if args.config else TokenizerConfig()
+            corpora = load_sample_corpora(args.samples_dir)
+            if not corpora:
+                print(f"No sample corpora found in {args.samples_dir}", file=sys.stderr)
+                return 1
+            metrics = run_benchmarks(corpora, config=cfg)
+            print(format_benchmark_table(metrics))
+            return 0
+
+        case _:
+            parser.print_help()
+            return 2
