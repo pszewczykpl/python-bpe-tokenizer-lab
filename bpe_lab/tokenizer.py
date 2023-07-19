@@ -202,7 +202,10 @@ class BPETokenizer:
         if version != SCHEMA_VERSION:
             raise ValueError(f"Unsupported schema_version: {version}")
 
-        cfg_data = payload["config"]
+        cfg_data = payload.get("config")
+        if not isinstance(cfg_data, dict):
+            raise ValueError("Model JSON is missing 'config' section")
+
         config = TokenizerConfig(
             vocab_size=int(cfg_data["vocab_size"]),
             min_pair_frequency=int(cfg_data["min_pair_frequency"]),
@@ -212,12 +215,16 @@ class BPETokenizer:
         tokenizer = cls(config=config)
         tokenizer.merges.clear()
         tokenizer.vocab = {i: bytes([i]) for i in range(256)}
-        for a, b, new_id in payload["merges"]:
+        for a, b, new_id in payload.get("merges", []):
             pair = (int(a), int(b))
             tid = int(new_id)
+            if pair[0] not in tokenizer.vocab or pair[1] not in tokenizer.vocab:
+                raise ValueError(f"Corrupt merge table references unknown token id in {pair}")
             tokenizer.merges[pair] = tid
             tokenizer.vocab[tid] = tokenizer.vocab[pair[0]] + tokenizer.vocab[pair[1]]
 
-        tokenizer.special_tokens = {str(k): int(v) for k, v in payload["special_tokens"].items()}
+        tokenizer.special_tokens = {
+            str(k): int(v) for k, v in payload.get("special_tokens", {}).items()
+        }
         tokenizer.inverse_special_tokens = {v: k for k, v in tokenizer.special_tokens.items()}
         return tokenizer
