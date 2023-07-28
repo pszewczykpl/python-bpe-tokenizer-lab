@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v4
+        with:
+          python-version: "3.11"
+
+      - name: Run unit and CLI tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Smoke-test benchmark CLI
+        run: python3 -m bpe_lab bench --samples-dir samples --config samples/bpe.toml
