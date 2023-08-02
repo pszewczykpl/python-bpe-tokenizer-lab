@@ -27,3 +27,11 @@ class TokenizerTests(unittest.TestCase):
         for text in samples:
             ids = tok.encode(text)
             self.assertEqual(tok.decode(ids), text)
+
+    def test_skip_special_tokens_on_decode_and_unknown_id_error(self) -> None:
+        tok = BPETokenizer(TokenizerConfig(vocab_size=280))
+        tok.train("hello world hello world")
+        ids = tok.encode("<|bos|>hello<|eos|>")
+        self.assertEqual(tok.decode(ids, skip_special=True), "hello")
+        with self.assertRaises(KeyError):
+            tok.decode([99999])
