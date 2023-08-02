@@ -49,3 +49,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertIn("polish", bench_buf.getvalue())
         self.assertIn("OK", bench_buf.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
