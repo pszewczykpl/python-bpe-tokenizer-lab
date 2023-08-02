@@ -35,3 +35,14 @@ class TokenizerTests(unittest.TestCase):
         self.assertEqual(tok.decode(ids, skip_special=True), "hello")
         with self.assertRaises(KeyError):
             tok.decode([99999])
+
+    def test_deterministic_training_and_merge_order(self) -> None:
+        corpus = "abab cdcd abab efef cdcd abab" * 4
+        t1 = BPETokenizer(TokenizerConfig(vocab_size=290))
+        t2 = BPETokenizer(TokenizerConfig(vocab_size=290))
+        h1 = t1.train(corpus)
+        h2 = t2.train(corpus)
+
+        self.assertEqual(t1.merges, t2.merges)
+        self.assertEqual([(s.pair, s.new_token_id, s.frequency) for s in h1],
+                         [(s.pair, s.new_token_id, s.frequency) for s in h2])
