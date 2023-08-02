@@ -16,3 +16,18 @@ class ConfigTests(unittest.TestCase):
     def test_invalid_vocab_size_raises(self) -> None:
         with self.assertRaises(ValueError):
             TokenizerConfig(vocab_size=128)
+
+    def test_duplicate_special_tokens_raise(self) -> None:
+        with self.assertRaises(ValueError):
+            TokenizerConfig(special_tokens=("<|bos|>", "<|bos|>"))
+
+    def test_invalid_toml_special_tokens_type_raises(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bad.toml"
+            path.write_text('[tokenizer]\nspecial_tokens = "not-a-list"\n', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_config(path)
+
+
+if __name__ == "__main__":
+    unittest.main()
