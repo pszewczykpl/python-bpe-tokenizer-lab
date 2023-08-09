@@ -46,3 +46,23 @@ class TokenizerTests(unittest.TestCase):
         self.assertEqual(t1.merges, t2.merges)
         self.assertEqual([(s.pair, s.new_token_id, s.frequency) for s in h1],
                          [(s.pair, s.new_token_id, s.frequency) for s in h2])
+
+    def test_json_save_load_exact_parity(self) -> None:
+        corpus = Path("samples/polish.txt").read_text(encoding="utf-8")
+        tok = BPETokenizer(TokenizerConfig(vocab_size=310))
+        tok.train(corpus)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            model_path = Path(tmp) / "model.json"
+            tok.save(model_path)
+            restored = BPETokenizer.load(model_path)
+
+        self.assertEqual(restored.merges, tok.merges)
+        self.assertEqual(restored.special_tokens, tok.special_tokens)
+        probe = "<|bos|>Zażółć gęślą jaźń w UTF-8<|eos|>"
+        self.assertEqual(restored.encode(probe), tok.encode(probe))
+        self.assertEqual(restored.decode(restored.encode(probe)), probe)
+
+
+if __name__ == "__main__":
+    unittest.main()
