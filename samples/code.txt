@@ -1,0 +1,19 @@
+def compute_moving_average(values: list[float], window: int) -> list[float]:
+    if window <= 0:
+        raise ValueError("window must be positive")
+    result: list[float] = []
+    running_sum = 0.0
+    for idx, value in enumerate(values):
+        running_sum += value
+        if idx >= window:
+            running_sum -= values[idx - window]
+        if idx + 1 >= window:
+            result.append(running_sum / window)
+    return result
+
+export interface LogRecord {
+  timestamp: string;
+  level: "INFO" | "WARN" | "ERROR";
+  message: string;
+  requestId?: string;
+}
