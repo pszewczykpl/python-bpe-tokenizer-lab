@@ -1,0 +1,7 @@
+Byte-Pair Encoding (BPE) builds a subword vocabulary by repeatedly merging
+the most frequent adjacent pair of tokens in a training corpus. Starting from
+the 256 raw UTF-8 byte values guarantees zero out-of-vocabulary failures on
+arbitrary Unicode input, punctuation, or technical identifiers. Common English
+prefixes, suffixes, and frequent function words collapse into single tokens
+within the first hundred merges, reducing sequence length while keeping the
+vocabulary compact and deterministic.
