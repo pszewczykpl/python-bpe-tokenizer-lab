@@ -1,0 +1,8 @@
+Algorytm Byte-Pair Encoding (BPE) polega na iteracyjnym łączeniu najczęściej
+występujących par sąsiadujących symboli. W języku polskim występują znaki
+diakrytyczne takie jak ą, ć, ę, ł, ń, ó, ś, ź oraz ż, które w kodowaniu UTF-8
+zajmują po dwa bajty. Dzięki operowaniu na poziomie bajtów tokenizator nie
+wymaga słownika ze znakiem nieznanym (UNK) i zachowuje pełną bezstratność
+podczas kodowania i dekodowania dowolnych tekstów źródłowych oraz komunikatów.
+Zażółć gęślą jaźń — powtarzające się końcówki fleksyjne i przedrostki szybko
+tworzą wspólne tokeny podsłowne, poprawiając współczynnik kompresji tekstu.
