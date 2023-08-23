@@ -31,3 +31,25 @@ Iterative Pair Counting + Deterministic Tie-Breaking ──► Merge Table (JSON
 - **Versioned JSON serialization**: `save()` / `BPETokenizer.load() -> Self` with integrity checks.
 - **Step-by-step terminal trace**: Inspect merged byte pairs, printable UTF-8 rendering, and compression ratio at every merge step.
 - **Built-in Polish / English / code benchmarks**: Compare UTF-8 byte compression and verify strict round-trip integrity across `samples/polish.txt`, `samples/english.txt`, and `samples/code.txt`.
+
+## Quick Start
+
+```sh
+# Run the full unittest suite
+python3 -m unittest discover -s tests -v
+
+# Inspect step-by-step BPE merges on Polish prose
+python3 -m bpe_lab trace --input samples/polish.txt --vocab-size 310 --steps 12
+
+# Compare compression ratios across Polish, English, and source code
+python3 -m bpe_lab bench --samples-dir samples --config samples/bpe.toml
+
+# Train, save, encode, and decode via CLI
+python3 -m bpe_lab train --input samples/english.txt --output /tmp/bpe.json --config samples/bpe.toml
+python3 -m bpe_lab encode --model /tmp/bpe.json --text "Byte-Pair Encoding"
+python3 -m bpe_lab decode --model /tmp/bpe.json --ids "66,121,116,101"
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).
