@@ -28,6 +28,14 @@ class TokenizerTests(unittest.TestCase):
             ids = tok.encode(text)
             self.assertEqual(tok.decode(ids), text)
 
+    def test_skip_special_tokens_on_decode_and_unknown_id_error(self) -> None:
+        tok = BPETokenizer(TokenizerConfig(vocab_size=280))
+        tok.train("hello world hello world")
+        ids = tok.encode("<|bos|>hello<|eos|>")
+        self.assertEqual(tok.decode(ids, skip_special=True), "hello")
+        with self.assertRaises(KeyError):
+            tok.decode([99999])
+
     def test_deterministic_training_and_merge_order(self) -> None:
         corpus = "abab cdcd abab efef cdcd abab" * 4
         t1 = BPETokenizer(TokenizerConfig(vocab_size=290))
